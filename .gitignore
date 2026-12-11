@@ -1,0 +1,5 @@
+# Nunca versionar chaves nem configs de clientes WireGuard
+*.key
+*.conf.bak
+wg-clientes/
+*.pub

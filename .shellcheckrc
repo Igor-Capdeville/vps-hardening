@@ -1,0 +1,3 @@
+# Variáveis definidas no harden.sh e usadas nos módulos/libs carregados com source.
+disable=SC2034,SC2153,SC1091
+external-sources=true

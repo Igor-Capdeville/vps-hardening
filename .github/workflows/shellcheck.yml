@@ -1,0 +1,15 @@
+name: shellcheck
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  shellcheck:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: ShellCheck
+        run: shellcheck -x harden.sh ferramentas/*.sh lib/*.sh modulos/*.sh testes/*.sh
+      - name: Sintaxe
+        run: for f in harden.sh ferramentas/*.sh lib/*.sh modulos/*.sh testes/*.sh; do bash -n "$f"; done
