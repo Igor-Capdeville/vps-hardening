@@ -93,7 +93,8 @@ mod_00_preflight
 [[ "$DRY_RUN" == 1 ]] || confirmar "Aplicar os módulos ${SELECIONADOS[*]} nesta VPS?" || morrer "Cancelado."
 [[ "$DRY_RUN" == 1 ]] || run apt-get update -qq
 
-trap 'erro "Falhou na linha $LINENO. Para desfazer: sudo ./ferramentas/rollback.sh"' ERR
+# Só o shell principal avisa (sem isso, subshells repetem a mensagem).
+trap '[[ $BASHPID == "$$" ]] && erro "Falhou em ${BASH_SOURCE[0]##*/}, linha $LINENO. Para desfazer: sudo ./ferramentas/rollback.sh"' ERR
 for m in "${SELECIONADOS[@]}"; do
   [[ "$m" == 00 ]] && continue
   "${FUNCAO[$m]}"

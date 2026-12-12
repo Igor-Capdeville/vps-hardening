@@ -7,9 +7,13 @@ _chaves_validas() {
   local -a linhas
   if [[ -f "$origem" ]]; then mapfile -t linhas < "$origem"; else mapfile -t linhas <<<"$origem"; fi
   for linha in "${linhas[@]}"; do
+    linha="${linha%$'\r'}"   # chave colada do Windows vem com \r no fim
     [[ -z "$linha" || "$linha" == \#* ]] && continue
-    ssh-keygen -l -f /dev/stdin <<<"$linha" >/dev/null 2>&1 && echo "$linha"
+    if ssh-keygen -l -f /dev/stdin <<<"$linha" >/dev/null 2>&1; then
+      echo "$linha"
+    fi
   done
+  return 0
 }
 
 mod_10_usuario() {
@@ -22,7 +26,7 @@ mod_10_usuario() {
   local chaves="" home_admin="/home/$ADMIN_USER"
   if [[ -n "${CHAVE_SSH:-}" ]]; then
     chaves="$(_chaves_validas "$CHAVE_SSH")"
-    [[ -n "$chaves" ]] || morrer "Nenhuma chave SSH válida em --chave-ssh."
+    [[ -n "$chaves" ]] || morrer "Nenhuma chave SSH válida em --chave-ssh. Passe o CONTEÚDO da chave pública (a linha que começa com ssh-ed25519 ...), não o caminho do arquivo no seu computador."
   elif [[ -s "$home_admin/.ssh/authorized_keys" ]]; then
     chaves="$(_chaves_validas "$home_admin/.ssh/authorized_keys")"
   elif [[ -s /root/.ssh/authorized_keys ]]; then
