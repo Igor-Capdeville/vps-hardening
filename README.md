@@ -32,7 +32,10 @@ sudo ./harden.sh --chave-ssh "ssh-ed25519 AAAA... voce@laptop" --dry-run
 sudo ./harden.sh --chave-ssh "ssh-ed25519 AAAA... voce@laptop"
 ```
 
-Passe sempre a **sua** chave pública em `--chave-ssh` (a linha do `.pub`, não o caminho do arquivo).
+Passe sempre a **sua** chave pública em `--chave-ssh`: a linha inteira, como `ssh-ed25519 AAAAC3Nza...`,
+copiada do `.pub` ou do seu gerenciador de senhas, e não o caminho do arquivo. O texto depois da chave
+(`voce@laptop` no exemplo) é só um comentário opcional para identificar o aparelho.
+Para conferir a chave antes, rode `echo 'ssh-ed25519 AAAA...' | ssh-keygen -lf -`: deve aparecer `256 SHA256:... (ED25519)`.
 Sem ela, o script usa as chaves que estão no root, e elas podem ter sido colocadas pelo provedor.
 Se a sua chave fica num gerenciador (Bitwarden, 1Password), ative o agente SSH dele no seu computador.
 
