@@ -29,7 +29,7 @@ São 6 passos. Leva uns 15 minutos.
 - **Chave pública**: é a parte que você entrega para a VPS. É uma única linha de texto parecida com:
 
   ```
-  ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKM1AFkA2acQcZ6pNNXdTwA7lSCma0Jaowoo8bITDXX7 meu-laptop
+  ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI...(continua)... meu-laptop
   ```
 
   `ssh-ed25519` é o tipo, `AAAA...` é a chave (sempre 68 caracteres) e `meu-laptop` é só um comentário
@@ -97,7 +97,7 @@ No computador (e no celular, se quiser): [wireguard.com/install](https://www.wir
 Na sessão root, troque `COLE_SUA_CHAVE` pela linha copiada no passo 1. Use **aspas simples**.
 
 ```bash
-git clone --branch v0.1.2 https://github.com/Igor-Capdeville/vps-hardening.git /opt/vps-hardening
+git clone --branch v0.1.3 https://github.com/Igor-Capdeville/vps-hardening.git /opt/vps-hardening
 cd /opt/vps-hardening
 
 # confere a chave: deve mostrar "256 SHA256:... (ED25519)"
@@ -142,7 +142,7 @@ sudo /opt/vps-hardening/testes/verificar.sh
 
 Quando aparecer **"Tudo certo"**, pode fechar a sessão root. Se o provedor tiver firewall próprio, deixe aberto lá só `51820/udp`.
 
-> Use sempre uma **tag fixa** (`--branch v0.1.2`), nunca a `main`. Assim você sabe exatamente qual código está rodando como root.
+> Use sempre uma **tag fixa** (`--branch v0.1.3`), nunca a `main`. Assim você sabe exatamente qual código está rodando como root.
 
 ## Se algo der errado
 

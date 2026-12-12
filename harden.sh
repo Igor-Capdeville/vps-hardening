@@ -33,7 +33,7 @@ Opções:
 Depois de rodar:
   1. Importe a config do WireGuard no seu aparelho e conecte.
   2. Teste:  ssh hardened@10.66.0.1
-  3. Conectado pela VPN, rode:  sudo ./ferramentas/fechar-ssh-publico.sh
+  3. Conectado pela VPN, rode:  sudo /opt/vps-hardening/ferramentas/fechar-ssh-publico.sh
 EOF
 }
 
@@ -117,5 +117,7 @@ Próximos passos (nesta ordem, sem fechar esta sessão):
   1. Em OUTRO terminal, teste o acesso direto:   ssh $ADMIN_USER@$ENDPOINT
   2. Importe a config do WireGuard no seu aparelho e conecte.
   3. Teste pela VPN:                             ssh $ADMIN_USER@$(wg_ip_servidor)
-  4. Conectado pela VPN, feche o SSH público:    sudo ./ferramentas/fechar-ssh-publico.sh
+  4. Conectado pela VPN, feche o SSH público:    sudo $RAIZ/ferramentas/fechar-ssh-publico.sh
+  5. Apague a cópia da config da VPN:            sudo shred -u $WG_CLIENTES_DIR/$PEER_NOME.conf
+  6. Confira tudo:                               sudo $RAIZ/testes/verificar.sh
 EOF
