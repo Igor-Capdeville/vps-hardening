@@ -17,118 +17,35 @@ todo pacote sem chave válida, então para um scanner a VPS parece fechada. SSH 
 | `30-firewall` | UFW nega toda entrada; libera o WireGuard e o SSH **dentro** da VPN (SSH público fica temporário) |
 | `40-ssh` | Só chave, só o admin, sem root, algoritmos modernos, sem grupos DH fracos. Valida com `sshd -t` antes de aplicar |
 
-## Guia passo a passo
+## Uso
 
-São 6 passos. Leva uns 15 minutos.
+**Você vai precisar de:** a sua chave SSH pública (a linha `ssh-ed25519 AAAA...`) e o app [WireGuard](https://www.wireguard.com/install/).
 
-### Antes: o que é a "chave SSH"
+| Onde está a sua chave | Como obter a linha pública |
+|---|---|
+| Arquivo no Windows | `Get-Content $env:USERPROFILE\.ssh\id_ed25519.pub` |
+| Arquivo no Linux/macOS | `cat ~/.ssh/id_ed25519.pub` |
+| Bitwarden | Botão de copiar do campo "chave pública" (e ative o agente SSH do app desktop) |
+| Não tem | `ssh-keygen -t ed25519` e depois um dos comandos acima |
 
-É o que substitui a senha para entrar na VPS. Ela tem duas partes:
+A VPS não precisa ter chave nenhuma: pode entrar como root com a senha do provedor.
 
-- **Chave privada**: fica só com você (no seu computador ou no seu gerenciador de senhas). Nunca compartilhe.
-- **Chave pública**: é a parte que você entrega para a VPS. É uma única linha de texto parecida com:
-
-  ```
-  ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI...(continua)... meu-laptop
-  ```
-
-  `ssh-ed25519` é o tipo, `AAAA...` é a chave (sempre 68 caracteres) e `meu-laptop` é só um comentário
-  opcional para você lembrar de qual aparelho ela é.
-
-O script cadastra a sua **chave pública** na VPS. Depois disso, só quem tem a chave privada correspondente entra.
-
-### Passo 1: tenha a sua chave pública em mãos
-
-Escolha o seu caso:
-
-**A) Você já tem uma chave em arquivo no computador**
-
-```powershell
-# Windows (PowerShell)
-Get-Content $env:USERPROFILE\.ssh\id_ed25519.pub
-```
-```bash
-# Linux / macOS
-cat ~/.ssh/id_ed25519.pub
-```
-
-Copie a linha inteira que aparecer.
-
-**B) A sua chave está no Bitwarden (ou outro gerenciador com agente SSH)**
-
-1. No item da chave SSH, use o botão de copiar do campo **chave pública**.
-2. Ative o agente SSH do gerenciador no computador de onde você vai conectar. No Bitwarden:
-   - **Windows:** desative o serviço do Windows que ocupa o lugar do agente (PowerShell **como administrador**):
-     `Stop-Service ssh-agent; Set-Service ssh-agent -StartupType Disabled`.
-     Depois, no aplicativo desktop do Bitwarden: **Configurações → Ativar agente SSH**.
-   - Deixe o cofre desbloqueado. O Bitwarden vai pedir autorização a cada conexão.
-   - No Windows, conecte pelo **PowerShell**. O WSL não enxerga o agente do Bitwarden.
-
-**C) Você ainda não tem nenhuma chave**
-
-Crie uma no seu computador (aperte Enter para aceitar o local padrão e escolha uma frase-senha):
-
-```bash
-ssh-keygen -t ed25519 -C "meu-laptop"
-```
-
-Depois mostre a chave pública como no caso A.
-
-> **E se a VPS não tiver nenhuma chave SSH?** Não tem problema. A VPS não precisa ter chave nenhuma:
-> você pode entrar como root com a senha do provedor. O que importa é passar a **sua** chave pública
-> com `--chave-ssh`. Sem esse parâmetro, o script tenta reaproveitar as chaves que já estão no root
-> (mostrando as impressões digitais para você conferir). Se o root não tiver nenhuma, ele para sem
-> alterar nada e pede o `--chave-ssh`.
-
-### Passo 2: prepare a VPS
-
-1. Crie (ou reinstale) a VPS com **Ubuntu 24.04 LTS ou mais novo**.
-2. No painel do provedor, tire um **snapshot** e confirme que o **console web** (VNC/serial) abre.
-   Ele é o acesso de emergência, caso você perca o SSH.
-3. Entre como root do jeito que o provedor oferecer (senha ou chave). **Mantenha essa sessão aberta até o fim.**
-
-### Passo 3: instale o app WireGuard
-
-No computador (e no celular, se quiser): [wireguard.com/install](https://www.wireguard.com/install/).
-É nele que você vai importar a VPN que o script cria.
-
-### Passo 4: rode o script na VPS
-
-Na sessão root, troque `COLE_SUA_CHAVE` pela linha copiada no passo 1. Use **aspas simples**.
+**1. Na VPS, como root** (tire um snapshot antes e mantenha esta sessão aberta até o fim):
 
 ```bash
 git clone --branch v0.1.3 https://github.com/Igor-Capdeville/vps-hardening.git /opt/vps-hardening
 cd /opt/vps-hardening
-
-# confere a chave: deve mostrar "256 SHA256:... (ED25519)"
-echo 'COLE_SUA_CHAVE' | ssh-keygen -lf -
-
-# mostra tudo o que será feito, sem alterar nada
-./harden.sh --chave-ssh 'COLE_SUA_CHAVE' --dry-run
-
-# aplica
-./harden.sh --chave-ssh 'COLE_SUA_CHAVE'
+./harden.sh --chave-ssh 'ssh-ed25519 AAAA...' --dry-run   # mostra o que vai fazer
+./harden.sh --chave-ssh 'ssh-ed25519 AAAA...'             # aplica
 ```
 
-No fim, o script mostra três coisas importantes:
+Guarde a senha que aparece no fim. Ela serve para o `sudo` e para o console de emergência do provedor.
 
-- a **config da VPN** (texto e QR code);
-- a **senha do usuário `hardened`**: guarde no seu gerenciador de senhas. Ela serve para o `sudo` e para o console de emergência;
-- os próximos passos.
+**2. Importe a VPN:** no app WireGuard, cole a config que o script mostrou (ou leia o QR code) e ative o túnel.
 
-### Passo 5: conecte a VPN e teste
+**3. Teste, num novo terminal:** `ssh hardened@10.66.0.1`
 
-1. No app WireGuard: **Adicionar túnel vazio**, apague o texto que vem preenchido, cole a config, salve e **ative**.
-   No celular, dá para ler o QR code.
-2. Num **novo** terminal do seu computador (sem fechar a sessão root):
-
-   ```bash
-   ssh hardened@10.66.0.1
-   ```
-
-### Passo 6: feche o SSH público
-
-Dentro da sessão `hardened` que você abriu **pela VPN**:
+**4. Dentro dessa sessão, feche o SSH público:**
 
 ```bash
 sudo /opt/vps-hardening/ferramentas/fechar-ssh-publico.sh
@@ -136,24 +53,19 @@ sudo shred -u /root/wg-clientes/laptop.conf
 sudo /opt/vps-hardening/testes/verificar.sh
 ```
 
-- O primeiro comando fecha o SSH para a internet. Ele se recusa a rodar se você não estiver conectado pela VPN, para você não ficar trancado do lado de fora.
-- O segundo apaga a cópia da config da VPN que ficou na VPS.
-- O terceiro confere tudo.
+Quando aparecer "Tudo certo", pode fechar a sessão root.
 
-Quando aparecer **"Tudo certo"**, pode fechar a sessão root. Se o provedor tiver firewall próprio, deixe aberto lá só `51820/udp`.
+> Use sempre uma tag fixa (`--branch v0.1.3`), nunca a `main`.
 
-> Use sempre uma **tag fixa** (`--branch v0.1.3`), nunca a `main`. Assim você sabe exatamente qual código está rodando como root.
+## Problemas comuns
 
-## Se algo der errado
-
-| Sintoma | Causa provável | O que fazer |
-|---|---|---|
-| `Nenhuma chave SSH válida em --chave-ssh` | Chave incompleta (faltou caractere ao copiar) ou você passou o caminho do arquivo | Copie de novo com o botão de copiar e confira com `echo '...' \| ssh-keygen -lf -` |
-| `Nenhuma chave SSH encontrada` | Você não passou `--chave-ssh` e o root não tem chaves | Passe a sua chave com `--chave-ssh` |
-| `Permission denied (publickey)` | O seu terminal está oferecendo outra chave, ou nenhuma | Veja qual chave ele oferece: `ssh -v hardened@10.66.0.1`. No Windows, o WSL e o PowerShell têm pastas de chaves diferentes. Com Bitwarden, confira se o agente está ativo e o cofre desbloqueado |
-| `Connection timed out` no `10.66.0.1` | Túnel do WireGuard desligado | Ative o túnel no app e teste `ping 10.66.0.1` |
-| `REMOTE HOST IDENTIFICATION HAS CHANGED` | A VPS foi reinstalada e gerou chaves novas | `ssh-keygen -R 10.66.0.1` e `ssh-keygen -R IP_DA_VPS`. Apague também o túnel antigo no app WireGuard |
-| Perdeu o acesso SSH | — | Console web do provedor, entrando como `hardened` com a senha gerada. Para desfazer: `sudo /opt/vps-hardening/ferramentas/rollback.sh` |
+| Sintoma | Solução |
+|---|---|
+| `Nenhuma chave SSH válida` | A chave ficou incompleta ao copiar. Copie de novo pelo botão de copiar |
+| `Permission denied (publickey)` | O seu terminal não está usando a chave cadastrada. No Windows, o WSL e o PowerShell têm chaves separadas; com Bitwarden, o agente precisa estar ativo |
+| `Connection timed out` no `10.66.0.1` | Túnel do WireGuard desligado |
+| `REMOTE HOST IDENTIFICATION HAS CHANGED` | VPS reinstalada: `ssh-keygen -R 10.66.0.1` e apague o túnel antigo no WireGuard |
+| Perdeu o acesso | Console web do provedor, como `hardened` com a senha gerada |
 
 ## Ferramentas do dia a dia
 
