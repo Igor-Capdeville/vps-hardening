@@ -22,7 +22,7 @@ todo pacote sem chave válida, então para um scanner a VPS parece fechada. SSH 
 Na VPS recém-criada, como root:
 
 ```bash
-git clone --branch v0.1.1 https://github.com/Igor-Capdeville/vps-hardening.git
+git clone --branch v0.1.2 https://github.com/Igor-Capdeville/vps-hardening.git
 cd vps-hardening
 
 # 1. Veja tudo o que será feito, sem alterar nada
@@ -31,6 +31,10 @@ sudo ./harden.sh --chave-ssh "ssh-ed25519 AAAA... voce@laptop" --dry-run
 # 2. Aplique
 sudo ./harden.sh --chave-ssh "ssh-ed25519 AAAA... voce@laptop"
 ```
+
+Passe sempre a **sua** chave pública em `--chave-ssh` (a linha do `.pub`, não o caminho do arquivo).
+Sem ela, o script usa as chaves que estão no root, e elas podem ter sido colocadas pelo provedor.
+Se a sua chave fica num gerenciador (Bitwarden, 1Password), ative o agente SSH dele no seu computador.
 
 Depois, **sem fechar a sessão atual**:
 
@@ -43,7 +47,7 @@ Depois, **sem fechar a sessão atual**:
 Antes de tudo, tire um **snapshot** no painel do provedor e confirme que o **console web** (VNC/serial)
 funciona. Ele é o acesso de emergência, e é nele que você entra com a senha gerada.
 
-Use sempre uma **tag fixa** (`--branch v0.1.1`) e não a `main`. Assim você sabe exatamente qual código está rodando como root.
+Use sempre uma **tag fixa** (`--branch v0.1.2`) e não a `main`. Assim você sabe exatamente qual código está rodando como root.
 
 ## Ferramentas do dia a dia
 

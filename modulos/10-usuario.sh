@@ -31,7 +31,11 @@ mod_10_usuario() {
     chaves="$(_chaves_validas "$home_admin/.ssh/authorized_keys")"
   elif [[ -s /root/.ssh/authorized_keys ]]; then
     chaves="$(_chaves_validas /root/.ssh/authorized_keys)"
-    [[ -n "$chaves" ]] && info "Usando as chaves que hoje estão no root."
+    if [[ -n "$chaves" ]]; then
+      aviso "Usando as chaves que hoje estão no root. Elas podem ter sido colocadas pelo provedor. Confira se a SUA está aqui:"
+      ssh-keygen -lf /dev/stdin <<<"$chaves" | sed 's/^/      /' >&2
+      aviso "Se não reconhecer nenhuma, cancele e rode de novo com --chave-ssh \"ssh-ed25519 AAAA...\"."
+    fi
   fi
   [[ -n "$chaves" ]] || morrer "Nenhuma chave SSH encontrada. Passe a sua chave pública com --chave-ssh \"ssh-ed25519 AAAA...\"."
 

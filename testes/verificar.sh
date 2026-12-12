@@ -34,7 +34,14 @@ checar "UFW ativo"                         grep -q 'Status: active' <<<"$status"
 checar "entrada negada por padrão"         grep -q 'deny (incoming)' <<<"$status"
 checar "WireGuard liberado"                grep -q "${WG_PORTA:-51820}/udp" <<<"$status"
 if [[ "${SSH_PUBLICO_FECHADO:-0}" == 1 ]]; then
-  checar "SSH público fechado"             bash -c "! ufw status | grep -E '^22/tcp ' "
+  ssh_publico() { # regra do SSH sem "on wg0" = aberta para a internet
+    local p
+    for p in $(portas_ssh); do
+      ufw status | grep -E "^${p}/tcp( \(v6\))? +(ALLOW|LIMIT)" && return 0
+    done
+    return 1
+  }
+  checar "SSH público fechado"             bash -c "$(declare -f portas_ssh ssh_publico); ! ssh_publico"
 fi
 
 echo
