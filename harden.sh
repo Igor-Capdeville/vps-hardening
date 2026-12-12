@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # vps-hardening — configuração e proteção base de VPS Ubuntu LTS.
-# Uso: sudo ./harden.sh --usuario <nome> [opções]   (veja --ajuda)
+# Uso: sudo ./harden.sh [opções]   (veja --ajuda)
 set -Eeuo pipefail
 
 RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -15,12 +15,10 @@ done
 
 uso() {
   cat <<'EOF'
-Uso: sudo ./harden.sh --usuario <nome> [opções]
-
-Obrigatório:
-  --usuario <nome>        Usuário administrador (sudo) que fará o SSH.
+Uso: sudo ./harden.sh [opções]
 
 Opções:
+  --usuario <nome>        Usuário administrador (sudo) que fará o SSH. Padrão: hardened.
   --chave-ssh <arq|texto> Chave(s) pública(s) SSH. Padrão: as que o usuário ou o root já têm.
   --endpoint <ip|dominio> Endereço público da VPS para o WireGuard. Padrão: detectado.
   --wg-porta <porta>      Porta UDP do WireGuard. Padrão: 51820.
@@ -34,7 +32,7 @@ Opções:
 
 Depois de rodar:
   1. Importe a config do WireGuard no seu aparelho e conecte.
-  2. Teste:  ssh <usuario>@10.66.0.1
+  2. Teste:  ssh hardened@10.66.0.1
   3. Conectado pela VPN, rode:  sudo ./ferramentas/fechar-ssh-publico.sh
 EOF
 }
@@ -73,7 +71,7 @@ if [[ -n "$USUARIO_ARG" ]]; then
     && aviso "Trocando o administrador de '$ADMIN_USER' para '$USUARIO_ARG'."
   ADMIN_USER="$USUARIO_ARG"
 fi
-[[ -n "${ADMIN_USER:-}" ]] || { uso; morrer "Faltou --usuario."; }
+ADMIN_USER="${ADMIN_USER:-hardened}"
 if ! [[ "$WG_PORTA" =~ ^[0-9]+$ ]] || (( WG_PORTA < 1 || WG_PORTA > 65535 )); then morrer "--wg-porta inválida."; fi
 [[ "$WG_REDE" =~ ^(10|172|192)\.[0-9]{1,3}\.[0-9]{1,3}$ ]] || morrer "--wg-rede deve ser privada, ex.: 10.66.0"
 export DRY_RUN VH_SIM

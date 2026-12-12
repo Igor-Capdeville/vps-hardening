@@ -19,19 +19,19 @@ IP="$(multipass info "$VM" --format csv | awk -F, 'NR==2 {print $3}')"
 echo "== Copiando o repositório"
 multipass exec "$VM" -- mkdir -p /home/ubuntu/vps-hardening
 tar -C "$RAIZ" --exclude=.git -cf - . | multipass exec "$VM" -- tar -C /home/ubuntu/vps-hardening -xf -
-H=(multipass exec "$VM" -- sudo /home/ubuntu/vps-hardening/harden.sh --usuario admin
+H=(multipass exec "$VM" -- sudo /home/ubuntu/vps-hardening/harden.sh
    --chave-ssh "$(cat "$CHAVE")" --endpoint "$IP" --sudo-sem-senha)
 
 echo "== Dry-run";         "${H[@]}" --dry-run
 echo "== Aplicando";       "${H[@]}" --sim
-# A partir daqui só o usuário 'admin' entra (o 'multipass exec' usa o usuário ubuntu e para de funcionar).
-R=(ssh "${SSH_OPTS[@]}" "admin@$IP")
+# A partir daqui só o usuário 'hardened' entra (o 'multipass exec' usa o usuário ubuntu e para de funcionar).
+R=(ssh "${SSH_OPTS[@]}" "hardened@$IP")
 echo "== Idempotência (2ª execução)"
-"${R[@]}" sudo /home/ubuntu/vps-hardening/harden.sh --usuario admin --endpoint "$IP" --sim
+"${R[@]}" sudo /home/ubuntu/vps-hardening/harden.sh --endpoint "$IP" --sim
 echo "== Verificação";     "${R[@]}" sudo /home/ubuntu/vps-hardening/testes/verificar.sh
 echo "== Root deve ser recusado"
 if ssh "${SSH_OPTS[@]}" -o BatchMode=yes "root@$IP" true 2>/dev/null; then echo "FALHA: root entrou"; exit 1; else echo "ok: root recusado"; fi
 
 echo
-echo "VM '$VM' mantida para você inspecionar:  ssh admin@$IP"
+echo "VM '$VM' mantida para você inspecionar:  ssh hardened@$IP"
 echo "Apagar quando terminar:                 multipass delete --purge $VM"

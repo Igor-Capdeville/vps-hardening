@@ -12,7 +12,7 @@ todo pacote sem chave válida, então para um scanner a VPS parece fechada. SSH 
 | Módulo | Faz |
 |---|---|
 | `00-preflight` | Confere o Ubuntu LTS, mostra portas e sessões SSH, detecta o IP público e cria a pasta de backup |
-| `10-usuario` | Cria o admin (sudo) com a sua chave SSH e uma senha aleatória para sudo e para o console de emergência |
+| `10-usuario` | Cria o admin `hardened` (ou o nome de `--usuario`) com sudo, a sua chave SSH e uma senha aleatória para sudo e para o console de emergência |
 | `20-wireguard` | Sobe o `wg0` (VPS = `10.66.0.1`) e gera a config + QR code do primeiro aparelho |
 | `30-firewall` | UFW nega toda entrada; libera o WireGuard e o SSH **dentro** da VPN (SSH público fica temporário) |
 | `40-ssh` | Só chave, só o admin, sem root, algoritmos modernos, sem grupos DH fracos. Valida com `sshd -t` antes de aplicar |
@@ -22,28 +22,28 @@ todo pacote sem chave válida, então para um scanner a VPS parece fechada. SSH 
 Na VPS recém-criada, como root:
 
 ```bash
-git clone --branch v0.1.0 https://github.com/Igor-Capdeville/vps-hardening.git
+git clone --branch v0.1.1 https://github.com/Igor-Capdeville/vps-hardening.git
 cd vps-hardening
 
 # 1. Veja tudo o que será feito, sem alterar nada
-sudo ./harden.sh --usuario igor --chave-ssh "ssh-ed25519 AAAA... igor@laptop" --dry-run
+sudo ./harden.sh --chave-ssh "ssh-ed25519 AAAA... voce@laptop" --dry-run
 
 # 2. Aplique
-sudo ./harden.sh --usuario igor --chave-ssh "ssh-ed25519 AAAA... igor@laptop"
+sudo ./harden.sh --chave-ssh "ssh-ed25519 AAAA... voce@laptop"
 ```
 
 Depois, **sem fechar a sessão atual**:
 
-1. Em outro terminal, teste: `ssh igor@IP_DA_VPS`
+1. Em outro terminal, teste: `ssh hardened@IP_DA_VPS`
 2. Importe no app WireGuard a config exibida (no celular, pelo QR code) e conecte.
-3. Teste pela VPN: `ssh igor@10.66.0.1`
+3. Teste pela VPN: `ssh hardened@10.66.0.1`
 4. **De dentro dessa sessão pela VPN**, feche o SSH público: `sudo ./ferramentas/fechar-ssh-publico.sh`
 5. Se o provedor tiver firewall próprio, deixe aberto lá só `51820/udp`.
 
 Antes de tudo, tire um **snapshot** no painel do provedor e confirme que o **console web** (VNC/serial)
 funciona. Ele é o acesso de emergência, e é nele que você entra com a senha gerada.
 
-Use sempre uma **tag fixa** (`--branch v0.1.0`) e não a `main`. Assim você sabe exatamente qual código está rodando como root.
+Use sempre uma **tag fixa** (`--branch v0.1.1`) e não a `main`. Assim você sabe exatamente qual código está rodando como root.
 
 ## Ferramentas do dia a dia
 
@@ -61,7 +61,7 @@ Estado e histórico de portas: `/etc/vps-hardening/`. Backups: `/var/backups/vps
 
 ## Opções do `harden.sh`
 
-`--usuario` (obrigatório) · `--chave-ssh` · `--endpoint` · `--wg-porta` (51820) · `--wg-rede` (10.66.0) ·
+`--usuario` (hardened) · `--chave-ssh` · `--endpoint` · `--wg-porta` (51820) · `--wg-rede` (10.66.0) ·
 `--peer` (laptop) · `--modulos 00,30` · `--sudo-sem-senha` · `--dry-run` · `--sim` · `--ajuda`
 
 ## Decisões que valem saber
