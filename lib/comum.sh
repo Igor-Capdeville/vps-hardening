@@ -44,11 +44,18 @@ confirmar() {
 
 # ---------- backup e rollback ----------
 
-iniciar_backup() {
-  [[ -n "${VH_BACKUP_DIR:-}" ]] && return 0
-  VH_BACKUP_DIR="$VH_BACKUP_RAIZ/$(date +%Y%m%d-%H%M%S)"
+# O caminho é decidido no início (e exportado, para os subshells usarem o
+# mesmo), mas a pasta só é criada quando o primeiro arquivo vai ser alterado.
+# Assim uma execução cancelada ou que falha antes de mudar algo não deixa
+# backup vazio para o rollback.sh escolher por engano.
+definir_backup() {
+  : "${VH_BACKUP_DIR:=$VH_BACKUP_RAIZ/$(date +%Y%m%d-%H%M%S)}"
   export VH_BACKUP_DIR
-  [[ "$DRY_RUN" == 1 ]] && return 0
+}
+
+iniciar_backup() {
+  definir_backup
+  [[ "$DRY_RUN" == 1 || -f "$VH_BACKUP_DIR/manifesto" ]] && return 0
   install -d -m 700 "$VH_BACKUP_DIR"
   : > "$VH_BACKUP_DIR/manifesto"
 }
@@ -131,4 +138,53 @@ origens_ssh() {
 
 ip_privado() {
   [[ "$1" =~ ^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.|127\.) ]]
+}
+
+# ---------- chaves SSH ----------
+# Fonte única dos algoritmos de assinatura aceitos para login. O módulo 40 grava
+# esta lista em PubkeyAcceptedAlgorithms, e a validação das chaves (módulo 10 e
+# trava do módulo 40) usa a mesma lista. Assim uma chave nunca é cadastrada
+# para depois ser recusada no login.
+VH_ALGS_LOGIN=(
+  ssh-ed25519 ssh-ed25519-cert-v01@openssh.com sk-ssh-ed25519@openssh.com
+  ecdsa-sha2-nistp256 ecdsa-sha2-nistp384 ecdsa-sha2-nistp521 sk-ecdsa-sha2-nistp256@openssh.com
+  rsa-sha2-512 rsa-sha2-256
+)
+VH_RSA_MIN_BITS=3072
+
+# Mantém só os algoritmos da lista que esta versão do OpenSSH suporta
+# (o 24.04 e o 26.04 têm versões diferentes).
+algs_suportados() { # tipo-do-ssh-Q alg...
+  local tipo="$1" a suportados; shift
+  local -a saida=()
+  suportados="$(ssh -Q "$tipo")"
+  for a in "$@"; do
+    if grep -qxF "$a" <<<"$suportados"; then saida+=("$a"); fi
+  done
+  local IFS=,; echo "${saida[*]}"
+}
+
+algs_login() { algs_suportados key-sig "${VH_ALGS_LOGIN[@]}"; }
+
+# motivo_recusa_chave <linha>  — vazio se a chave serve para login; senão, o motivo.
+# Aceita linhas no formato do authorized_keys (com opções antes do tipo).
+motivo_recusa_chave() {
+  local linha="$1" tipo="" campo bits algs
+  for campo in $linha; do
+    case "$campo" in
+      ssh-*|ecdsa-*|sk-*) tipo="$campo"; break ;;
+    esac
+  done
+  if ! bits="$(ssh-keygen -l -f /dev/stdin <<<"$linha" 2>/dev/null | awk '{print $1}')" || [[ -z "$bits" ]]; then
+    echo "não é uma chave pública válida"; return 0
+  fi
+  algs=",$(algs_login),"
+  case "$tipo" in
+    ssh-rsa)
+      [[ "$algs" == *,rsa-sha2-* ]] || { echo "RSA não é aceita"; return 0; }
+      (( bits >= VH_RSA_MIN_BITS )) || { echo "RSA de $bits bits (mínimo $VH_RSA_MIN_BITS)"; return 0; } ;;
+    *)
+      [[ "$algs" == *",$tipo,"* ]] || { echo "tipo $tipo não é aceito"; return 0; } ;;
+  esac
+  return 0
 }

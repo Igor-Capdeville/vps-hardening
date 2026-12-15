@@ -21,6 +21,15 @@ checar "login por senha desligado"         tem 'passwordauthentication no'
 checar "só chave pública"                  tem 'authenticationmethods publickey'
 checar "AllowUsers = ${ADMIN_USER:-?}"     tem "allowusers ${ADMIN_USER:-?}"
 checar "sem grupos DH fracos em moduli"    bash -c "! awk '\$1 !~ /^#/ && \$5 < 3071 {f=1} END {exit !f}' /etc/ssh/moduli"
+tem_chave_aceita() {
+  local l
+  while IFS= read -r l; do
+    [[ -z "$l" || "$l" == \#* ]] && continue
+    [[ -z "$(motivo_recusa_chave "$l")" ]] && return 0
+  done < "/home/${ADMIN_USER:-x}/.ssh/authorized_keys"
+  return 1
+}
+checar "admin tem chave aceita no login"   tem_chave_aceita
 checar "authorized_keys do admin com 600"  bash -c "[[ \$(stat -c %a /home/${ADMIN_USER:-x}/.ssh/authorized_keys) == 600 ]]"
 
 titulo "WireGuard"

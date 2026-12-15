@@ -1,16 +1,20 @@
 # shellcheck shell=bash
 # Cria o usuário administrador (sudo) e instala a chave SSH dele.
 
-# Lê chaves de um arquivo ou de texto e devolve só as linhas válidas.
+# Lê chaves de um arquivo ou de texto e devolve só as que vão funcionar no
+# login (mesma lista do PubkeyAcceptedAlgorithms). As recusadas são avisadas.
 _chaves_validas() {
-  local origem="$1" linha
+  local origem="$1" linha motivo
   local -a linhas
   if [[ -f "$origem" ]]; then mapfile -t linhas < "$origem"; else mapfile -t linhas <<<"$origem"; fi
   for linha in "${linhas[@]}"; do
     linha="${linha%$'\r'}"   # chave colada do Windows vem com \r no fim
     [[ -z "$linha" || "$linha" == \#* ]] && continue
-    if ssh-keygen -l -f /dev/stdin <<<"$linha" >/dev/null 2>&1; then
+    motivo="$(motivo_recusa_chave "$linha")"
+    if [[ -z "$motivo" ]]; then
       echo "$linha"
+    else
+      aviso "Chave ignorada (${motivo}): ${linha:0:40}..."
     fi
   done
   return 0
@@ -26,7 +30,7 @@ mod_10_usuario() {
   local chaves="" home_admin="/home/$ADMIN_USER"
   if [[ -n "${CHAVE_SSH:-}" ]]; then
     chaves="$(_chaves_validas "$CHAVE_SSH")"
-    [[ -n "$chaves" ]] || morrer "Nenhuma chave SSH válida em --chave-ssh. Passe o CONTEÚDO da chave pública (a linha que começa com ssh-ed25519 ...), não o caminho do arquivo no seu computador."
+    [[ -n "$chaves" ]] || morrer "Nenhuma chave SSH aceita em --chave-ssh. Passe o CONTEÚDO da chave pública (a linha que começa com ssh-ed25519, ecdsa-sha2-... ou ssh-rsa), não o caminho do arquivo. Tipos aceitos: ed25519, ecdsa, chaves físicas (sk-) e RSA a partir de ${VH_RSA_MIN_BITS} bits."
   elif [[ -s "$home_admin/.ssh/authorized_keys" ]]; then
     chaves="$(_chaves_validas "$home_admin/.ssh/authorized_keys")"
   elif [[ -s /root/.ssh/authorized_keys ]]; then

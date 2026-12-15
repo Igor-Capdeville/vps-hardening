@@ -38,8 +38,5 @@ mod_00_preflight() {
     info "IP público detectado para o WireGuard: $ENDPOINT"
   fi
 
-  iniciar_backup
-  [[ "$DRY_RUN" == 1 ]] || info "Backups desta execução: $VH_BACKUP_DIR"
-
   aviso "Antes de continuar: tire um snapshot da VPS no painel do provedor e confirme que o console web (VNC/serial) funciona. Ele é o acesso de emergência."
 }

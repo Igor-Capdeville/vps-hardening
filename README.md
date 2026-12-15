@@ -28,12 +28,13 @@ todo pacote sem chave válida, então para um scanner a VPS parece fechada. SSH 
 | Bitwarden | Botão de copiar do campo "chave pública" (e ative o agente SSH do app desktop) |
 | Não tem | `ssh-keygen -t ed25519` e depois um dos comandos acima |
 
+Tipos aceitos: ed25519, ECDSA (inclusive chaves físicas como YubiKey e Secure Enclave) e RSA a partir de 3072 bits.
 A VPS não precisa ter chave nenhuma: pode entrar como root com a senha do provedor.
 
 **1. Na VPS, como root** (tire um snapshot antes e mantenha esta sessão aberta até o fim):
 
 ```bash
-git clone --branch v0.1.3 https://github.com/Igor-Capdeville/vps-hardening.git /opt/vps-hardening
+git clone --branch v0.1.4 https://github.com/Igor-Capdeville/vps-hardening.git /opt/vps-hardening
 cd /opt/vps-hardening
 ./harden.sh --chave-ssh 'ssh-ed25519 AAAA...' --dry-run   # mostra o que vai fazer
 ./harden.sh --chave-ssh 'ssh-ed25519 AAAA...'             # aplica
@@ -55,17 +56,28 @@ sudo /opt/vps-hardening/testes/verificar.sh
 
 Quando aparecer "Tudo certo", pode fechar a sessão root.
 
-> Use sempre uma tag fixa (`--branch v0.1.3`), nunca a `main`.
+> Use sempre uma tag fixa (`--branch v0.1.4`), nunca a `main`.
 
 ## Problemas comuns
 
 | Sintoma | Solução |
 |---|---|
-| `Nenhuma chave SSH válida` | A chave ficou incompleta ao copiar. Copie de novo pelo botão de copiar |
+| `Nenhuma chave SSH aceita` | A chave ficou incompleta ao copiar (copie de novo pelo botão de copiar) ou é de um tipo não aceito, como RSA de 2048 bits. O script mostra o motivo |
+| `Too many authentication failures` | O agente (Bitwarden, 1Password) ofereceu outras chaves antes da certa. Veja o ajuste abaixo |
 | `Permission denied (publickey)` | O seu terminal não está usando a chave cadastrada. No Windows, o WSL e o PowerShell têm chaves separadas; com Bitwarden, o agente precisa estar ativo |
 | `Connection timed out` no `10.66.0.1` | Túnel do WireGuard desligado |
 | `REMOTE HOST IDENTIFICATION HAS CHANGED` | VPS reinstalada: `ssh-keygen -R 10.66.0.1` e apague o túnel antigo no WireGuard |
 | Perdeu o acesso | Console web do provedor, como `hardened` com a senha gerada |
+
+**Agente com muitas chaves:** salve a linha da chave pública da VPS num arquivo (ex.: `~/.ssh/vps.pub`) e
+adicione ao `~/.ssh/config` do seu computador. Assim o SSH oferece só essa chave, e o agente continua guardando a privada:
+
+```
+Host 10.66.0.1
+    User hardened
+    IdentityFile ~/.ssh/vps.pub
+    IdentitiesOnly yes
+```
 
 ## Ferramentas do dia a dia
 

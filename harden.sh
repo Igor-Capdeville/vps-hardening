@@ -88,6 +88,7 @@ for m in "${SELECIONADOS[@]}"; do [[ -n "${FUNCAO[$m]:-}" ]] || morrer "Módulo 
 
 [[ "$DRY_RUN" == 1 ]] && info "Modo --dry-run: nada será alterado."
 exigir_root
+definir_backup
 mod_00_preflight
 
 [[ "$DRY_RUN" == 1 ]] || confirmar "Aplicar os módulos ${SELECIONADOS[*]} nesta VPS?" || morrer "Cancelado."
@@ -106,7 +107,11 @@ if [[ "$DRY_RUN" == 1 ]]; then
   ok "Dry-run concluído. Rode de novo sem --dry-run para aplicar."
   exit 0
 fi
-ok "Concluído. Backups em $VH_BACKUP_DIR"
+if [[ -s "$VH_BACKUP_DIR/manifesto" ]]; then
+  ok "Concluído. Backups em $VH_BACKUP_DIR"
+else
+  ok "Concluído. Nenhum arquivo precisou ser alterado."
+fi
 if [[ -n "$SENHA_GERADA" ]]; then
   printf '\n%sSenha de %s (sudo e console de emergência): %s%s\n' "$C_NEGRITO" "$ADMIN_USER" "$SENHA_GERADA" "$C_FIM"
   echo "Guarde num gerenciador de senhas agora. Ela não fica salva em lugar nenhum. Para trocar: passwd"

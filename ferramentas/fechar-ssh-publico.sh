@@ -15,7 +15,7 @@ if ! origens_ssh | grep -q "^${WG_REDE//./\\.}\."; then
   fi
 fi
 
-iniciar_backup
+definir_backup
 for f in /etc/ufw/user.rules /etc/ufw/user6.rules; do salvar_original "$f"; done
 for p in $(portas_ssh); do
   ufw delete limit "$p/tcp" >/dev/null 2>&1 || true
