@@ -6,5 +6,7 @@ RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$RAIZ/lib/comum.sh"
 # shellcheck source=../lib/wg.sh
 source "$RAIZ/lib/wg.sh"
+# shellcheck source=../lib/admin.sh
+source "$RAIZ/lib/admin.sh"
 exigir_root
 carregar_estado

@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # UFW: nega toda entrada. Só fica aberto o WireGuard (UDP, invisível a
-# scanners) e o SSH dentro do túnel. O SSH público fica aberto
+# scanners) e o SSH dentro do túnel, e só para os peers de perfil admin. O SSH público fica aberto
 # TEMPORARIAMENTE até você rodar ferramentas/fechar-ssh-publico.sh.
 
 mod_30_firewall() {
@@ -20,8 +20,10 @@ mod_30_firewall() {
 
   local p
   for p in $(portas_ssh); do
-    run ufw allow in on "$WG_IF" to any port "$p" proto tcp comment 'ssh via wireguard'
-    registrar_porta ABERTA "$p/tcp" vpn "ssh"
+    # Versões até a 0.1.x liberavam o SSH para a VPN inteira; troca pela faixa admin.
+    run ufw delete allow in on "$WG_IF" to any port "$p" proto tcp >/dev/null 2>&1 || true
+    run ufw allow in on "$WG_IF" from "$(wg_rede_admin)" to any port "$p" proto tcp comment 'ssh via wireguard (admin)'
+    registrar_porta ABERTA "$p/tcp" vpn-admin "ssh"
     if [[ "${SSH_PUBLICO_FECHADO:-0}" != 1 ]]; then
       run ufw limit "$p/tcp" comment 'ssh publico TEMPORARIO'
       registrar_porta ABERTA "$p/tcp" publica "ssh temporario ate fechar-ssh-publico.sh"

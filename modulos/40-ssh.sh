@@ -5,41 +5,42 @@
 
 SSHD_DROPIN="/etc/ssh/sshd_config.d/00-vps-hardening.conf"
 
-# Mantém só os algoritmos da lista que esta versão do OpenSSH suporta
-# (o 24.04 e o 26.04 têm versões diferentes).
-_algs() {
-  local tipo="$1" a suportados; shift
-  local -a saida=()
-  suportados="$(ssh -Q "$tipo")"
-  for a in "$@"; do grep -qxF "$a" <<<"$suportados" && saida+=("$a"); done
-  local IFS=,; echo "${saida[*]}"
-}
-
 mod_40_ssh() {
   titulo "40 · SSH"
   local ak="/home/$ADMIN_USER/.ssh/authorized_keys"
   if [[ "$DRY_RUN" != 1 ]]; then
-    [[ -s "$ak" ]] || morrer "Trava de segurança: $ak está vazio. Sem isso o SSH ficaria inacessível."
+    # Trava: precisa existir ao menos uma chave que o login vai aceitar.
+    local linha aceitas=0
+    while IFS= read -r linha; do
+      [[ -z "$linha" || "$linha" == \#* ]] && continue
+      [[ -z "$(motivo_recusa_chave "$linha")" ]] && aceitas=$((aceitas + 1))
+    done < <(cat "$ak" 2>/dev/null)
+    (( aceitas > 0 )) || morrer "Trava de segurança: nenhuma chave em $ak seria aceita no login. Nada foi alterado no SSH."
+    membros_admin | grep -qx "$ADMIN_USER" || morrer "Trava de segurança: '$ADMIN_USER' não está no grupo $VH_GRUPO_ADMIN. Rode o módulo 10 antes."
     grep -qE '^Include +/etc/ssh/sshd_config\.d/\*\.conf' /etc/ssh/sshd_config \
       || morrer "/etc/ssh/sshd_config não inclui sshd_config.d; ajuste manualmente."
   fi
 
-  local kex ciphers macs sigs
-  kex="$(_algs kex mlkem768x25519-sha256 sntrup761x25519-sha512 sntrup761x25519-sha512@openssh.com curve25519-sha256 curve25519-sha256@libssh.org)"
-  ciphers="$(_algs cipher chacha20-poly1305@openssh.com aes256-gcm@openssh.com aes128-gcm@openssh.com)"
-  macs="$(_algs mac hmac-sha2-512-etm@openssh.com hmac-sha2-256-etm@openssh.com umac-128-etm@openssh.com)"
-  sigs="$(_algs key-sig ssh-ed25519 ssh-ed25519-cert-v01@openssh.com sk-ssh-ed25519@openssh.com rsa-sha2-512 rsa-sha2-256)"
+  local kex ciphers macs sigs hostsigs
+  kex="$(algs_suportados kex mlkem768x25519-sha256 sntrup761x25519-sha512 sntrup761x25519-sha512@openssh.com curve25519-sha256 curve25519-sha256@libssh.org)"
+  ciphers="$(algs_suportados cipher chacha20-poly1305@openssh.com aes256-gcm@openssh.com aes128-gcm@openssh.com)"
+  macs="$(algs_suportados mac hmac-sha2-512-etm@openssh.com hmac-sha2-256-etm@openssh.com umac-128-etm@openssh.com)"
+  sigs="$(algs_login)"
+  hostsigs="$(algs_suportados key-sig ssh-ed25519 ssh-ed25519-cert-v01@openssh.com rsa-sha2-512 rsa-sha2-256)"
 
   escrever_arquivo "$SSHD_DROPIN" 644 <<EOF
 # Gerado pelo vps-hardening. Não edite à mão: rode o harden.sh de novo.
 PermitRootLogin no
-AllowUsers $ADMIN_USER
+AllowGroups $VH_GRUPO_ADMIN
 PubkeyAuthentication yes
 AuthenticationMethods publickey
 PasswordAuthentication no
 KbdInteractiveAuthentication no
 PermitEmptyPasswords no
-MaxAuthTries 3
+# 6 = padrão do OpenSSH. Agentes com várias chaves (Bitwarden, 1Password) oferecem
+# uma por uma; com menos, o login cai antes da chave certa. Força bruta não é risco
+# aqui: só chave pública, e o SSH só fica acessível pela VPN.
+MaxAuthTries 6
 MaxSessions 4
 MaxStartups 10:30:60
 LoginGraceTime 20
@@ -56,7 +57,7 @@ LogLevel VERBOSE
 KexAlgorithms $kex
 Ciphers $ciphers
 MACs $macs
-HostKeyAlgorithms $sigs
+HostKeyAlgorithms $hostsigs
 PubkeyAcceptedAlgorithms $sigs
 EOF
 
@@ -81,5 +82,5 @@ EOF
 
   # Sessões abertas continuam vivas; só novas conexões usam a config nova.
   if systemctl is-active --quiet ssh; then run systemctl reload-or-restart ssh; fi
-  ok "SSH endurecido: só chave, só '$ADMIN_USER', sem root, algoritmos modernos."
+  ok "SSH endurecido: só chave, só o grupo $VH_GRUPO_ADMIN, sem root, algoritmos modernos."
 }

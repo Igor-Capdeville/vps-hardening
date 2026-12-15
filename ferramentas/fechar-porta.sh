@@ -11,6 +11,7 @@ for p in $(portas_ssh); do
 done
 ufw delete allow "$porta/$proto" >/dev/null 2>&1 || true
 ufw delete allow in on "$WG_IF" to any port "$porta" proto "$proto" >/dev/null 2>&1 || true
+ufw delete allow in on "$WG_IF" from "$(wg_rede_admin)" to any port "$porta" proto "$proto" >/dev/null 2>&1 || true
 registrar_porta FECHADA "$porta/$proto" todas "-"
 ok "$porta/$proto fechada."
 ufw status verbose

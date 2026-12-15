@@ -27,7 +27,7 @@ mod_00_preflight() {
   contas="$(for h in /root /home/*; do if [[ -s "$h/.ssh/authorized_keys" ]]; then basename "$h"; fi; done | tr '\n' ' ')"
   [[ -n "${contas// }" ]] && info "Contas com chave SSH: $contas"
   if [[ -n "${ADMIN_USER:-}" ]]; then
-    aviso "Depois deste script, SÓ o usuário '$ADMIN_USER' entra por SSH (AllowUsers). Root e as demais contas ficam bloqueados."
+    aviso "Depois deste script, só os administradores do grupo vps-admins entram por SSH (hoje: '$ADMIN_USER'). Root e as demais contas ficam bloqueados."
   fi
 
   if [[ -z "${ENDPOINT:-}" ]]; then
@@ -37,9 +37,6 @@ mod_00_preflight() {
     fi
     info "IP público detectado para o WireGuard: $ENDPOINT"
   fi
-
-  iniciar_backup
-  [[ "$DRY_RUN" == 1 ]] || info "Backups desta execução: $VH_BACKUP_DIR"
 
   aviso "Antes de continuar: tire um snapshot da VPS no painel do provedor e confirme que o console web (VNC/serial) funciona. Ele é o acesso de emergência."
 }
