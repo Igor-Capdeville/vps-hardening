@@ -42,6 +42,12 @@ if grep -q '^ENABLED=yes' /etc/ufw/ufw.conf 2>/dev/null; then
 else
   ufw --force disable >/dev/null 2>&1 || true
 fi
+# Se o rollback tirou o bloco do Docker do after.rules, o UFW deixa de
+# gerenciar a chain DOCKER-USER e não a limpa sozinho: volta ao padrão do Docker.
+if ! grep -q "BEGIN vps-hardening docker" /etc/ufw/after.rules 2>/dev/null && iptables -S vh-docker-deny >/dev/null 2>&1; then
+  { iptables -F DOCKER-USER && iptables -A DOCKER-USER -j RETURN && iptables -F vh-docker-deny && iptables -X vh-docker-deny; } \
+    || aviso "Não consegui limpar as regras do Docker (DOCKER-USER); elas somem no próximo reinício."
+fi
 if [[ -f "$WG_CONF" ]]; then
   systemctl restart "wg-quick@$WG_IF" 2>/dev/null || aviso "Não consegui reiniciar o WireGuard (wg-quick@$WG_IF)."
 else
