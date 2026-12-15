@@ -4,6 +4,10 @@ set -uo pipefail
 RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=../lib/comum.sh
 source "$RAIZ/lib/comum.sh"
+# shellcheck source=../lib/wg.sh
+source "$RAIZ/lib/wg.sh"
+# shellcheck source=../lib/admin.sh
+source "$RAIZ/lib/admin.sh"
 exigir_root
 carregar_estado
 falhas=0
@@ -19,7 +23,8 @@ checar "sshd -t sem erros"                 sshd -t
 checar "root bloqueado"                    tem 'permitrootlogin no'
 checar "login por senha desligado"         tem 'passwordauthentication no'
 checar "só chave pública"                  tem 'authenticationmethods publickey'
-checar "AllowUsers = ${ADMIN_USER:-?}"     tem "allowusers ${ADMIN_USER:-?}"
+checar "só o grupo $VH_GRUPO_ADMIN entra"      tem "allowgroups $VH_GRUPO_ADMIN"
+checar "${ADMIN_USER:-?} está em $VH_GRUPO_ADMIN"  bash -c "getent group $VH_GRUPO_ADMIN | cut -d: -f4 | tr , '\n' | grep -qx '${ADMIN_USER:-?}'"
 checar "sem grupos DH fracos em moduli"    bash -c "! awk '\$1 !~ /^#/ && \$5 < 3071 {f=1} END {exit !f}' /etc/ssh/moduli"
 tem_chave_aceita() {
   local l
@@ -51,6 +56,24 @@ if [[ "${SSH_PUBLICO_FECHADO:-0}" == 1 ]]; then
     return 1
   }
   checar "SSH público fechado"             bash -c "$(declare -f portas_ssh ssh_publico); ! ssh_publico"
+fi
+
+titulo "Docker"
+# O Docker publica portas direto no iptables e passa por cima do UFW: um
+# "-p 3000:3000" fica aberto para a internet mesmo com o firewall negando tudo.
+if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
+  expostos="$(docker ps --format '{{.Names}}\t{{.Ports}}' | grep -E '(0\.0\.0\.0|\[?::\]?):[0-9]+->' || true)"
+  if [[ -z "$expostos" ]]; then
+    ok "nenhum container publica porta para a internet"
+  else
+    while IFS=$'\t' read -r nome portas; do
+      erro "container '$nome' publica para a internet, passando por cima do UFW: $portas"
+    done <<<"$expostos"
+    info "Publique só na VPN (-p ${WG_REDE:-10.66.0}.1:3000:3000) ou só local (-p 127.0.0.1:3000:3000)."
+    falhas=$((falhas + 1))
+  fi
+else
+  info "Docker não está instalado (ou parado); nada a conferir."
 fi
 
 echo

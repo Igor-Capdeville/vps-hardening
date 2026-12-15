@@ -7,15 +7,15 @@ Bash puro e idempotente: não depende de IA, de serviços pagos nem de terceiros
 todo pacote sem chave válida, então para um scanner a VPS parece fechada. SSH só pela VPN. Qualquer outra porta
 é aberta sob demanda, com motivo registrado.
 
-## O que faz (v0.1)
+## O que faz
 
 | Módulo | Faz |
 |---|---|
-| `00-preflight` | Confere o Ubuntu LTS, mostra portas e sessões SSH, detecta o IP público e cria a pasta de backup |
-| `10-usuario` | Cria o admin `hardened` (ou o nome de `--usuario`) com sudo, a sua chave SSH e uma senha aleatória para sudo e para o console de emergência |
-| `20-wireguard` | Sobe o `wg0` (VPS = `10.66.0.1`) e gera a config + QR code do primeiro aparelho |
-| `30-firewall` | UFW nega toda entrada; libera o WireGuard e o SSH **dentro** da VPN (SSH público fica temporário) |
-| `40-ssh` | Só chave, só o admin, sem root, algoritmos modernos, sem grupos DH fracos. Valida com `sshd -t` antes de aplicar |
+| `00-preflight` | Confere o Ubuntu LTS, mostra portas e sessões SSH e detecta o IP público |
+| `10-usuario` | Cria o admin `hardened` (ou o nome de `--usuario`) no grupo `vps-admins`, com sudo, a sua chave SSH e uma senha aleatória para sudo e para o console de emergência |
+| `20-wireguard` | Sobe o `wg0` (VPS = `10.66.0.1`) e gera a config + QR code do primeiro aparelho (perfil admin) |
+| `30-firewall` | UFW nega toda entrada; libera o WireGuard e o SSH **dentro** da VPN, só para peers admin (SSH público fica temporário) |
+| `40-ssh` | Só chave, só o grupo `vps-admins`, sem root, algoritmos modernos, sem grupos DH fracos. Valida com `sshd -t` antes de aplicar |
 
 ## Uso
 
@@ -34,7 +34,7 @@ A VPS não precisa ter chave nenhuma: pode entrar como root com a senha do prove
 **1. Na VPS, como root** (tire um snapshot antes e mantenha esta sessão aberta até o fim):
 
 ```bash
-git clone --branch v0.1.4 https://github.com/Igor-Capdeville/vps-hardening.git /opt/vps-hardening
+git clone --branch v0.2.0 https://github.com/Igor-Capdeville/vps-hardening.git /opt/vps-hardening
 cd /opt/vps-hardening
 ./harden.sh --chave-ssh 'ssh-ed25519 AAAA...' --dry-run   # mostra o que vai fazer
 ./harden.sh --chave-ssh 'ssh-ed25519 AAAA...'             # aplica
@@ -56,7 +56,7 @@ sudo /opt/vps-hardening/testes/verificar.sh
 
 Quando aparecer "Tudo certo", pode fechar a sessão root.
 
-> Use sempre uma tag fixa (`--branch v0.1.4`), nunca a `main`.
+> Use sempre uma tag fixa (`--branch v0.2.0`), nunca a `main`.
 
 ## Problemas comuns
 
@@ -81,19 +81,40 @@ Host 10.66.0.1
 
 ## Ferramentas do dia a dia
 
-Como usuário `hardened`, conectado pela VPN:
+Conectado pela VPN como administrador, dentro de `/opt/vps-hardening`:
 
 ```bash
-cd /opt/vps-hardening
-sudo ./ferramentas/novo-peer-wg.sh celular                        # novo aparelho na VPN
-sudo ./ferramentas/abrir-porta.sh 443/tcp "site em producao"      # aberta para a internet
-sudo ./ferramentas/abrir-porta.sh 5432/tcp "postgres" --somente-vpn
+# VPN: aparelhos (peers)
+sudo ./ferramentas/novo-peer-wg.sh celular                         # perfil admin: alcança o SSH
+sudo ./ferramentas/novo-peer-wg.sh cliente --perfil usuario        # não alcança o SSH
+sudo ./ferramentas/listar-peers-wg.sh                              # nome, perfil, IP, último contato
+sudo ./ferramentas/revogar-peer-wg.sh celular                      # corta na hora (aparelho perdido)
+
+# Administradores: uma conta por pessoa
+sudo ./ferramentas/novo-admin.sh maria 'ssh-ed25519 AAAA...'
+sudo ./ferramentas/remover-admin.sh maria                          # trava a conta e encerra as sessões
+
+# Portas
+sudo ./ferramentas/abrir-porta.sh 443/tcp "site em producao"       # internet
+sudo ./ferramentas/abrir-porta.sh 3000/tcp "app" --somente-vpn     # todos os peers
+sudo ./ferramentas/abrir-porta.sh 5432/tcp "banco" --somente-admin # só peers admin
 sudo ./ferramentas/fechar-porta.sh 443/tcp
+
 sudo ./ferramentas/rollback.sh                                     # desfaz a última execução
 sudo ./testes/verificar.sh                                         # confere o estado
 ```
 
-Estado e histórico de portas: `/etc/vps-hardening/`. Backups: `/var/backups/vps-hardening/<data>/`.
+Peers admin ficam em `.2–.63` e peers usuario em `.64–.254`. Estado e históricos (portas, peers, admins):
+`/etc/vps-hardening/`. Backups: `/var/backups/vps-hardening/<data>/`.
+
+## Publicando uma aplicação
+
+Faça a aplicação escutar no IP da VPN (`10.66.0.1`) ou em `127.0.0.1`, nunca em `0.0.0.0`, e libere a porta
+com `abrir-porta.sh ... --somente-vpn`.
+
+**Docker passa por cima do UFW.** Um `-p 3000:3000` fica aberto para a internet mesmo com o firewall negando tudo.
+Publique sempre com o IP na frente: `-p 10.66.0.1:3000:3000` (só VPN) ou `-p 127.0.0.1:3000:3000` (só local).
+O `verificar.sh` acusa qualquer container publicado para a internet.
 
 ## Opções do `harden.sh`
 
@@ -108,6 +129,7 @@ Estado e histórico de portas: `/etc/vps-hardening/`. Backups: `/var/backups/vps
 - **Ubuntu 24.04+ usa `ssh.socket`**: o script detecta a porta do SSH pelo socket, não só pelo `sshd_config`.
 - **Algoritmos SSH** são filtrados pelo que a versão instalada suporta, então a mesma config serve no 24.04 e no 26.04.
 - **Rollback** restaura os arquivos alterados, mas não remove o usuário criado nem os pacotes instalados.
+- **Administradores removidos** ficam com a conta travada (não apagada), para auditoria.
 
 ## Testar localmente (grátis)
 
@@ -125,7 +147,8 @@ Cria uma VM, roda dry-run, aplica, roda de novo (idempotência), verifica e conf
 - [ ] `60-fail2ban` (ou CrowdSec)
 - [ ] `70-kernel`: sysctl de rede e kernel, módulos desnecessários bloqueados
 - [ ] `80-auditoria`: auditd, journald persistente, AIDE
-- [ ] `85-docker`: impedir que o Docker fure o UFW
+- [ ] `85-docker`: regras na chain `DOCKER-USER` para o Docker não furar o UFW (hoje: só detecção no `verificar.sh`)
+- [ ] `50-proxy` opcional: Caddy escutando só no IP da VPN
 - [ ] Nota do Lynis antes e depois
 - [ ] Perfis `basico` / `padrao` / `maximo`
 - [ ] Skill do Claude como camada opcional sobre os scripts

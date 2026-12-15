@@ -16,6 +16,7 @@ mod_40_ssh() {
       [[ -z "$(motivo_recusa_chave "$linha")" ]] && aceitas=$((aceitas + 1))
     done < <(cat "$ak" 2>/dev/null)
     (( aceitas > 0 )) || morrer "Trava de segurança: nenhuma chave em $ak seria aceita no login. Nada foi alterado no SSH."
+    membros_admin | grep -qx "$ADMIN_USER" || morrer "Trava de segurança: '$ADMIN_USER' não está no grupo $VH_GRUPO_ADMIN. Rode o módulo 10 antes."
     grep -qE '^Include +/etc/ssh/sshd_config\.d/\*\.conf' /etc/ssh/sshd_config \
       || morrer "/etc/ssh/sshd_config não inclui sshd_config.d; ajuste manualmente."
   fi
@@ -30,7 +31,7 @@ mod_40_ssh() {
   escrever_arquivo "$SSHD_DROPIN" 644 <<EOF
 # Gerado pelo vps-hardening. Não edite à mão: rode o harden.sh de novo.
 PermitRootLogin no
-AllowUsers $ADMIN_USER
+AllowGroups $VH_GRUPO_ADMIN
 PubkeyAuthentication yes
 AuthenticationMethods publickey
 PasswordAuthentication no
@@ -81,5 +82,5 @@ EOF
 
   # Sessões abertas continuam vivas; só novas conexões usam a config nova.
   if systemctl is-active --quiet ssh; then run systemctl reload-or-restart ssh; fi
-  ok "SSH endurecido: só chave, só '$ADMIN_USER', sem root, algoritmos modernos."
+  ok "SSH endurecido: só chave, só o grupo $VH_GRUPO_ADMIN, sem root, algoritmos modernos."
 }

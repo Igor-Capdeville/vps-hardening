@@ -8,6 +8,8 @@ RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$RAIZ/lib/comum.sh"
 # shellcheck source=lib/wg.sh
 source "$RAIZ/lib/wg.sh"
+# shellcheck source=lib/admin.sh
+source "$RAIZ/lib/admin.sh"
 for m in "$RAIZ"/modulos/[0-9][0-9]-*.sh; do
   # shellcheck source=/dev/null
   source "$m"
@@ -18,7 +20,8 @@ uso() {
 Uso: sudo ./harden.sh [opções]
 
 Opções:
-  --usuario <nome>        Usuário administrador (sudo) que fará o SSH. Padrão: hardened.
+  --usuario <nome>        Administrador principal (sudo). Padrão: hardened.
+                          Outros administradores depois: ferramentas/novo-admin.sh.
   --chave-ssh <arq|texto> Chave(s) pública(s) SSH. Padrão: as que o usuário ou o root já têm.
   --endpoint <ip|dominio> Endereço público da VPS para o WireGuard. Padrão: detectado.
   --wg-porta <porta>      Porta UDP do WireGuard. Padrão: 51820.
