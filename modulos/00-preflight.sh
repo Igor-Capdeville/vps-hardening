@@ -11,6 +11,7 @@ mod_00_preflight() {
   [[ "${VERSION:-}" == *LTS* ]] || morrer "$PRETTY_NAME não é LTS. Suportado: Ubuntu 24.04 LTS ou mais novo."
   (( ${VERSION_ID%%.*} >= 24 )) || morrer "$PRETTY_NAME é antigo demais. Suportado: Ubuntu 24.04 LTS ou mais novo."
   ok "$PRETTY_NAME"
+  info "VPN escolhida: $VPN"
 
   command -v systemctl >/dev/null || morrer "systemd não encontrado."
   command -v sshd >/dev/null || morrer "OpenSSH server não encontrado."
@@ -33,9 +34,12 @@ mod_00_preflight() {
   if [[ -z "${ENDPOINT:-}" ]]; then
     ENDPOINT="$(ip -4 route get 1.1.1.1 2>/dev/null | grep -oP 'src \K\S+' || true)"
     if [[ -z "$ENDPOINT" ]] || ip_privado "$ENDPOINT"; then
-      morrer "Não consegui descobrir o IP público (achei '${ENDPOINT:-nada}'). Informe com --endpoint <ip-ou-dominio>."
+      # Só o WireGuard precisa do endereço público (vai na config dos aparelhos).
+      vpn_tem wg && morrer "Não consegui descobrir o IP público (achei '${ENDPOINT:-nada}'). Informe com --endpoint <ip-ou-dominio>."
+      ENDPOINT=""
+    else
+      info "IP público detectado: $ENDPOINT"
     fi
-    info "IP público detectado para o WireGuard: $ENDPOINT"
   fi
 
   aviso "Antes de continuar: tire um snapshot da VPS no painel do provedor e confirme que o console web (VNC/serial) funciona. Ele é o acesso de emergência."

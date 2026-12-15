@@ -116,6 +116,15 @@ registrar_porta() { # acao porta escopo motivo
   printf '%s\t%s\t%s\t%s\t%s\n' "$(date -Is)" "$1" "$2" "$3" "$4" >> "$VH_PORTAS"
 }
 
+# ---------- VPN escolhida ----------
+# VPN=wireguard (padrão) | tailscale | ambos
+vpn_tem() { # wg|ts
+  case "${VPN:-wireguard}:$1" in
+    wireguard:wg|ambos:wg|tailscale:ts|ambos:ts) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
 # ---------- rede / ssh ----------
 
 # Portas em que o SSH escuta (considera a ativação por socket do 24.04+).

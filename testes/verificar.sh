@@ -37,16 +37,30 @@ tem_chave_aceita() {
 checar "admin tem chave aceita no login"   tem_chave_aceita
 checar "authorized_keys do admin com 600"  bash -c "[[ \$(stat -c %a /home/${ADMIN_USER:-x}/.ssh/authorized_keys) == 600 ]]"
 
-titulo "WireGuard"
-checar "wg-quick@wg0 ativo"                systemctl is-active --quiet wg-quick@wg0
-checar "interface wg0 existe"              ip link show wg0
-checar "chave do servidor com 600"         bash -c "[[ \$(stat -c %a /etc/wireguard/servidor.key) == 600 ]]"
+if vpn_tem wg; then
+  titulo "WireGuard"
+  checar "wg-quick@wg0 ativo"                systemctl is-active --quiet wg-quick@wg0
+  checar "interface wg0 existe"              ip link show wg0
+  checar "chave do servidor com 600"         bash -c "[[ \$(stat -c %a /etc/wireguard/servidor.key) == 600 ]]"
+fi
+if vpn_tem ts; then
+  titulo "Tailscale"
+  checar "tailscaled ativo"                  systemctl is-active --quiet tailscaled
+  checar "conectado à rede Tailscale"        bash -c "tailscale status --json | python3 -c 'import json,sys; sys.exit(json.load(sys.stdin).get(\"BackendState\")!=\"Running\")'"
+  checar "Tailscale SSH desligado"           bash -c "! tailscale debug prefs 2>/dev/null | grep -q '\"RunSSH\": true'"
+  checar "Tailscale fora do iptables"        bash -c "! iptables -S 2>/dev/null | grep -q 'ts-input'"
+fi
 
 titulo "Firewall"
 status="$(ufw status verbose 2>/dev/null)"
 checar "UFW ativo"                         grep -q 'Status: active' <<<"$status"
 checar "entrada negada por padrão"         grep -q 'deny (incoming)' <<<"$status"
-checar "WireGuard liberado"                grep -q "${WG_PORTA:-51820}/udp" <<<"$status"
+if vpn_tem wg; then
+  checar "WireGuard liberado"              grep -q "${WG_PORTA:-51820}/udp" <<<"$status"
+fi
+if vpn_tem ts; then
+  checar "SSH liberado em tailscale0"      grep -q "on tailscale0" <<<"$status"
+fi
 if [[ "${SSH_PUBLICO_FECHADO:-0}" == 1 ]]; then
   ssh_publico() { # regra do SSH sem "on wg0" = aberta para a internet
     local p
@@ -59,21 +73,20 @@ if [[ "${SSH_PUBLICO_FECHADO:-0}" == 1 ]]; then
 fi
 
 titulo "Docker"
-# O Docker publica portas direto no iptables e passa por cima do UFW: um
-# "-p 3000:3000" fica aberto para a internet mesmo com o firewall negando tudo.
+# O Docker publica portas direto no iptables e passa por cima do UFW. O
+# módulo 85 contém isso; aqui conferimos as duas camadas e os containers.
+checar "portas sem IP escutam só em 127.0.0.1" bash -c "python3 -c \"import json;exit(json.load(open('/etc/docker/daemon.json')).get('ip')!='127.0.0.1')\""
+checar "regras DOCKER-USER no UFW"            grep -q "BEGIN vps-hardening docker" /etc/ufw/after.rules
 if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
+  checar "DOCKER-USER ativa no firewall"     bash -c "iptables -S DOCKER-USER | grep -q vh-docker-deny"
   expostos="$(docker ps --format '{{.Names}}\t{{.Ports}}' | grep -E '(0\.0\.0\.0|\[?::\]?):[0-9]+->' || true)"
-  if [[ -z "$expostos" ]]; then
-    ok "nenhum container publica porta para a internet"
-  else
+  if [[ -n "$expostos" ]]; then
     while IFS=$'\t' read -r nome portas; do
-      erro "container '$nome' publica para a internet, passando por cima do UFW: $portas"
+      aviso "container '$nome' publicado em todas as interfaces ($portas). O UFW (DOCKER-USER) só deixa passar o que foi liberado com abrir-porta.sh --docker."
     done <<<"$expostos"
-    info "Publique só na VPN (-p ${WG_REDE:-10.66.0}.1:3000:3000) ou só local (-p 127.0.0.1:3000:3000)."
-    falhas=$((falhas + 1))
   fi
 else
-  info "Docker não está instalado (ou parado); nada a conferir."
+  info "Docker não está instalado (ou parado); só as duas camadas foram conferidas."
 fi
 
 echo

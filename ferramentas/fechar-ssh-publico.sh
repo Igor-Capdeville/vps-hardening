@@ -4,13 +4,18 @@
 # Uso: sudo ./ferramentas/fechar-ssh-publico.sh [--forcar]
 # shellcheck source=_base.sh
 source "$(dirname "${BASH_SOURCE[0]}")/_base.sh"
-[[ -n "${WG_REDE:-}" ]] || morrer "WireGuard não configurado. Rode o harden.sh primeiro."
-systemctl is-active --quiet "wg-quick@$WG_IF" || morrer "WireGuard (wg-quick@$WG_IF) não está ativo."
+vpn_tem wg || vpn_tem ts || morrer "Nenhuma VPN configurada. Rode o harden.sh primeiro."
+if vpn_tem wg; then
+  systemctl is-active --quiet "wg-quick@$WG_IF" || aviso "WireGuard (wg-quick@$WG_IF) não está ativo."
+fi
 
+# Prova de que a VPN funciona: uma sessão SSH aberta agora vindo dela
+# (peer admin do WireGuard, ou qualquer aparelho da rede Tailscale).
 sessao_admin_vpn() {
   local o
   for o in $(origens_ssh); do
-    [[ "$o" == "${WG_REDE}".* && "$(wg_perfil_do_ip "$o")" == admin ]] && return 0
+    if vpn_tem wg && [[ "$o" == "${WG_REDE:-x}".* && "$(wg_perfil_do_ip "$o")" == admin ]]; then return 0; fi
+    if vpn_tem ts && [[ "$o" =~ ^100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\. ]]; then return 0; fi
   done
   return 1
 }
@@ -18,7 +23,7 @@ if ! sessao_admin_vpn; then
   if [[ "${1:-}" == "--forcar" ]]; then
     aviso "Nenhuma sessão SSH pela VPN, mas --forcar foi usado."
   else
-    morrer "Nenhuma sessão SSH ativa vinda de um peer admin da VPN ($(wg_rede_admin)). Conecte com 'ssh ${ADMIN_USER:-usuario}@$(wg_ip_servidor)' e rode isto DE DENTRO dessa sessão."
+    morrer "Nenhuma sessão SSH ativa vinda da VPN (peer admin do WireGuard ou rede Tailscale). Conecte pela VPN como ${ADMIN_USER:-administrador} e rode isto DE DENTRO dessa sessão."
   fi
 fi
 
@@ -31,6 +36,10 @@ for p in $(portas_ssh); do
 done
 ufw delete allow OpenSSH >/dev/null 2>&1 || true
 salvar_estado SSH_PUBLICO_FECHADO 1
-ok "SSH público fechado. Acesso agora: VPN + ssh ${ADMIN_USER:-usuario}@$(wg_ip_servidor)"
-aviso "Se o provedor tiver firewall próprio, libere lá só ${WG_PORTA:-51820}/udp."
+ok "SSH público fechado. Acesso agora só pela VPN."
+if vpn_tem wg; then
+  aviso "Se o provedor tiver firewall próprio, libere lá só ${WG_PORTA:-51820}/udp."
+else
+  aviso "Se o provedor tiver firewall próprio, pode fechar tudo de entrada: o Tailscale só usa conexões de saída."
+fi
 ufw status verbose
